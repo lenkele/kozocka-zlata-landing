@@ -6,7 +6,7 @@ import LanguageSwitcher from '@/components/LanguageSwitcher';
 import WhatsAppGroupButton from '@/components/WhatsAppGroupButton';
 import { isPastPerformance, selectAfishaRows } from '@/lib/afisha';
 import { getShowLanguages, localizedPath } from '@/lib/i18n';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { trackMetaEvent } from '@/lib/metaPixel';
 import { isValidPhone, normalizePhone } from '@/lib/phone';
@@ -284,6 +284,8 @@ export default function ShowLandingClient({
   const scheduleData = serverSchedule ?? fetchedScheduleData;
   const scheduleLoading = serverSchedule ? false : fetchedScheduleLoading;
   const [availabilityByEvent, setAvailabilityByEvent] = useState<Record<string, EventAvailability>>({});
+  const [availabilityLoaded, setAvailabilityLoaded] = useState(false);
+  const deepLinkHandled = useRef(false);
   const [selectedRow, setSelectedRow] = useState<ScheduleDisplayEntry | null>(null);
   const [buyerName, setBuyerName] = useState('');
   const [buyerEmail, setBuyerEmail] = useState('');
@@ -380,6 +382,8 @@ export default function ShowLandingClient({
         if (isMounted) {
           setAvailabilityByEvent({});
         }
+      } finally {
+        if (isMounted) setAvailabilityLoaded(true);
       }
     };
 
@@ -456,6 +460,19 @@ export default function ShowLandingClient({
       ...(row.priceIls != null ? { value: row.priceIls, currency: 'ILS' } : {}),
     });
   };
+
+  // Прямая ссылка на покупку: /ru/zlata?buy=<id показа> — сразу открывает окно оформления этого показа.
+  // Ждём доступность мест, чтобы не открыть оплату на распроданный показ.
+  useEffect(() => {
+    if (deepLinkHandled.current || scheduleLoading || !availabilityLoaded) return;
+    const eventId = new URLSearchParams(window.location.search).get('buy')?.trim();
+    deepLinkHandled.current = true;
+    if (!eventId) return;
+    scrollToSchedule();
+    const row = displayScheduleBase.find((entry) => entry.id === eventId);
+    if (row) openCheckout(row);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scheduleLoading, availabilityLoaded, scheduleData]);
 
   const submitCheckout = async (event: React.FormEvent) => {
     event.preventDefault();

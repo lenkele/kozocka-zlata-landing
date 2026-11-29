@@ -89,6 +89,7 @@ export default function AdminSchedulePage() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [listBusy, setListBusy] = useState(false);
   const [listMessage, setListMessage] = useState('');
+  const [copiedKey, setCopiedKey] = useState('');
 
   const [dateIso, setDateIso] = useState('');
   const [time, setTime] = useState('');
@@ -521,6 +522,19 @@ export default function AdminSchedulePage() {
     }
   };
 
+  // Ссылка сразу на окно покупки этого показа; язык страницы подберётся под посетителя.
+  const copyBuyLink = async (item: EventRow) => {
+    const link = `${window.location.origin}/${item.show_slug}?buy=${encodeURIComponent(item.event_id)}`;
+    const key = `${item.show_slug}:${item.event_id}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((current) => (current === key ? '' : current)), 2000);
+    } catch {
+      window.prompt('Скопируйте ссылку на покупку:', link);
+    }
+  };
+
   const handleDelete = async (item: EventRow) => {
     const showLabel = SHOWS[item.show_slug].content.ru?.title ?? item.show_slug;
     const ok = window.confirm(`Удалить событие "${showLabel}" (${item.date_iso} ${item.time}, ID: ${item.event_id})?`);
@@ -869,7 +883,7 @@ export default function AdminSchedulePage() {
                     <th className="w-[80px] min-w-[80px] px-2 py-2">Места</th>
                     <th className="w-[95px] min-w-[95px] px-2 py-2">Продажа</th>
                     <th className="w-[130px] min-w-[130px] px-2 py-2">Таблица</th>
-                    <th className="w-[210px] min-w-[210px] px-2 py-2">Действия</th>
+                    <th className="w-[300px] min-w-[300px] px-2 py-2">Действия</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -904,8 +918,18 @@ export default function AdminSchedulePage() {
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-                      <td className="w-[210px] min-w-[210px] px-2 py-2">
+                      <td className="w-[300px] min-w-[300px] px-2 py-2">
                         <div className="flex items-center gap-2">
+                          {item.ticket_mode !== 'venue' && (
+                            <button
+                              type="button"
+                              onClick={() => copyBuyLink(item)}
+                              title="Скопировать ссылку, которая сразу открывает покупку билета на этот показ"
+                              className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold text-white"
+                            >
+                              {copiedKey === `${item.show_slug}:${item.event_id}` ? 'Скопировано' : 'Ссылка'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openEditModal(item)}
