@@ -52,7 +52,8 @@ export function languageAlternates(slug?: ShowSlug): Record<string, string> {
   const available = slug ? getShowLanguages(slug) : LANGUAGES;
   return {
     ...Object.fromEntries(available.map((lang) => [lang, `${SITE_URL}${localizedPath(lang, slug)}`])),
-    'x-default': `${SITE_URL}${slug ? `/${slug}` : '/'}`,
+    // x-default — для языков, которых у нас нет; ведём сразу на английскую версию, а не на редирект.
+    'x-default': `${SITE_URL}${localizedPath('en', slug)}`,
   };
 }
 

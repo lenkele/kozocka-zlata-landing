@@ -39,6 +39,16 @@ test('existing shared links choose a language and preserve all query parameters'
   assert.equal(new URL(proxy(request('/zlata?lang=he', 'ru')).headers.get('location')!).pathname, '/he/zlata');
 });
 
+test('crawlers without any language signal get a permanent redirect to the Russian page', () => {
+  for (const [path, target] of [['/', '/ru'], ['/zlata', '/ru/zlata'], ['/marita', '/ru/marita'], ['/invite', '/ru/invite']]) {
+    const response = proxy(request(path));
+    assert.equal(response.status, 308, path);
+    assert.equal(new URL(response.headers.get('location')!).pathname, target);
+  }
+  assert.equal(proxy(request('/zlata', undefined, 'he')).status, 307);
+  assert.equal(proxy(request('/zlata?lang=en')).status, 307);
+});
+
 test('short organiser links choose a language; localized ones stay put', () => {
   for (const page of ['invite', 'workshops']) {
     const response = proxy(request(`/${page}?utm_source=flyer`, 'he-IL,en;q=0.8'));
@@ -92,6 +102,8 @@ test('sitemap contains all sixteen real language pages with reciprocal hreflang'
     const languages = entry.alternates?.languages ?? {};
     assert.ok(Object.values(languages).includes(entry.url));
     assert.ok(languages['x-default']);
+    // x-default must be a real page, not a redirecting entry URL.
+    assert.ok(entries.some((other) => other.url === languages['x-default']), languages['x-default']);
   }
 });
 

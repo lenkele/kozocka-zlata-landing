@@ -18,7 +18,7 @@ export function infoPagePath(lang: Lang, slug: InfoPageSlug): string {
 export function infoPageAlternates(slug: InfoPageSlug): Record<string, string> {
   return {
     ...Object.fromEntries(LANGUAGES.map((lang) => [lang, `${SITE_URL}${infoPagePath(lang, slug)}`])),
-    'x-default': `${SITE_URL}/${slug}`,
+    'x-default': `${SITE_URL}${infoPagePath('en', slug)}`,
   };
 }
 

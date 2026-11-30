@@ -22,7 +22,15 @@ const EXCLUDED_PREFIXES = ['/api', '/_next', '/static', '/favicon.ico', '/shows'
 function languageRedirect(request: NextRequest, pathname: string) {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
-  const response = NextResponse.redirect(url, 307);
+  // Браузеры всегда шлют Accept-Language — им выбираем язык временным редиректом.
+  // Googlebot не шлёт ни его, ни cookie и всегда попадает на русскую версию: даём ему
+  // постоянный редирект, иначе Google оставляет каноническим старый адрес (/zlata вместо /ru/zlata).
+  const hasLanguageSignal = Boolean(
+    request.headers.get('accept-language')?.trim()
+      || request.cookies.get(LANGUAGE_COOKIE)?.value
+      || request.nextUrl.searchParams.get('lang'),
+  );
+  const response = NextResponse.redirect(url, hasLanguageSignal ? 307 : 308);
   // Language decisions must never be cached across visitors or browser preferences.
   response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('Vary', 'Accept-Language, Cookie');
