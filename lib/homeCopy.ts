@@ -5,6 +5,7 @@ type HomeCopy = {
   title: string; description: string; theatre: string; subtitle: string; heading: string; headingNote: string;
   afisha: string; showsLabel: string; invite: string; hero: string[];
   afishaHeading: string; emptySchedule: string; tickets: string; closed: string; unavailable: string; passed: string; freeEntry: string;
+  recentPastHeading: string; lastSeasonHeading: string;
   repertoire: string; showsHeading: string; aboutShow: string; schedule: string; poster: string;
   inviteHeading: string; inviteIntro: string; inviteMore: string; inviteSteps: string[]; whatsapp: string; whatsappMessage: string;
   about: string; aboutHeading: string; aboutParagraphs: string[]; teamHeading: string;
@@ -27,6 +28,7 @@ export const HOME_COPY: Record<Lang, HomeCopy> = {
     ],
     afishaHeading: 'Афиша',
     emptySchedule: 'Расписание пока не заполнено. Следите за обновлениями!', tickets: 'Билеты', closed: 'Закрытый показ', unavailable: 'Недоступно', passed: 'Спектакль прошёл', freeEntry: 'Вход свободный',
+    recentPastHeading: 'Недавно прошли', lastSeasonHeading: 'Прошлый сезон',
     repertoire: 'Репертуар', showsHeading: 'Спектакли театра', aboutShow: 'О спектакле', schedule: 'Расписание', poster: 'Афиша',
     inviteHeading: 'Хотите, чтобы «Рыба Кива» приехала к вам?', inviteMore: 'Подробнее для организаторов',
     inviteIntro: 'Просто напишите нам.\nМы поможем выбрать спектакль, договоримся о дате и обсудим площадку.',
@@ -65,6 +67,7 @@ export const HOME_COPY: Record<Lang, HomeCopy> = {
     ],
     afishaHeading: 'לוח הצגות',
     emptySchedule: 'לוח ההצגות יפורסם בקרוב. עקבו אחר העדכונים!', tickets: 'כרטיסים', closed: 'הצגה לקבוצה סגורה', unavailable: 'לא זמין', passed: 'ההצגה התקיימה', freeEntry: 'כניסה חופשית',
+    recentPastHeading: 'הופעות אחרונות שהתקיימו', lastSeasonHeading: 'העונה הקודמת',
     repertoire: 'הרפרטואר', showsHeading: 'הצגות התיאטרון', aboutShow: 'על ההצגה', schedule: 'מועדי ההצגות', poster: 'כרזת ההצגה',
     inviteHeading: 'רוצים שריבא קיווא תגיע אליכם?', inviteMore: 'מידע למארגנים',
     inviteIntro: 'פשוט כתבו לנו.\nנעזור לבחור הצגה, נקבע תאריך ונדבר על המקום שבו תרצו לארח אותנו.',
@@ -103,6 +106,7 @@ export const HOME_COPY: Record<Lang, HomeCopy> = {
     ],
     afishaHeading: 'What’s on',
     emptySchedule: 'The schedule is not available yet. Stay tuned!', tickets: 'Tickets', closed: 'Private performance', unavailable: 'Unavailable', passed: 'Past performance', freeEntry: 'Free entry',
+    recentPastHeading: 'Recently performed', lastSeasonHeading: 'Last season',
     repertoire: 'Repertoire', showsHeading: 'Our performances', aboutShow: 'About the show', schedule: 'Schedule', poster: 'Poster',
     inviteHeading: 'Would you like Ryba Kiva to visit you?', inviteMore: 'More for organisers',
     inviteIntro: 'Just write to us.\nWe will help you choose a performance, find a date and discuss your venue.',

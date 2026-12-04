@@ -5,7 +5,7 @@ import { infoPagePath } from '@/lib/infoPages';
 import { NAV_COPY } from '@/lib/infoPagesCopy';
 import { placeWithCity } from '@/lib/cities';
 import { HOME_COPY } from '@/lib/homeCopy';
-import { isPastPerformance, selectAfishaRows } from '@/lib/afisha';
+import { isPastPerformance, selectAfisha, type AfishaSelection } from '@/lib/afisha';
 import { LANGUAGES, LOCALES, SITE_URL, localizedPath } from '@/lib/i18n';
 import { getCachedScheduleForShow, isClosedSchedule, normalizeScheduleDate, parseSchedulePrice } from '@/lib/schedule';
 import { SHOWS, SHOW_SLUGS } from '@/shows';
@@ -95,7 +95,7 @@ function parseScheduleLinks(text: string, disableLinks = false): React.ReactNode
   return parts.length > 0 ? parts : text;
 }
 
-async function getHomeScheduleRows(lang: Lang): Promise<HomeScheduleRow[]> {
+async function getHomeScheduleRows(lang: Lang): Promise<AfishaSelection<HomeScheduleRow>> {
   const now = new Date();
   const schedules = await Promise.all(
     SHOW_SLUGS.map(async (showSlug) => ({
@@ -139,14 +139,68 @@ async function getHomeScheduleRows(lang: Lang): Promise<HomeScheduleRow[]> {
       }),
     )
     .filter((row): row is HomeScheduleRow => row !== null);
-  return selectAfishaRows(rows, now);
+  return selectAfisha(rows, now);
 }
 
 export default async function TheatreHome({ lang }: { lang: Lang }) {
   const copy = HOME_COPY[lang];
   const whatsappInviteUrl = 'https://wa.me/972533219998?text=' + encodeURIComponent(copy.whatsappMessage);
   const shows = SHOW_SLUGS.map((slug) => SHOWS[slug]);
-  const scheduleRows = await getHomeScheduleRows(lang);
+  const afisha = await getHomeScheduleRows(lang);
+  const hasSchedule = afisha.upcoming.length + afisha.past.length > 0;
+  const renderRow = (row: HomeScheduleRow, index: number, group: HomeScheduleRow[]) => (
+    <div
+      key={`${row.showSlug}-${row.id}`}
+      data-performance-id={`${row.showSlug}:${row.id}`}
+      data-performance-date={row.dateIso}
+      data-performance-past={row.isPast}
+      className={`flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-5 md:px-7 ${row.isPast ? 'opacity-55' : ''}`}
+      style={{ borderBottom: index === group.length - 1 ? undefined : '1px solid rgba(242,196,107,.14)' }}
+    >
+      <div className="w-40">
+        <div className={`text-[22px] font-black ${row.isPast ? 'text-[#c6b699]' : 'text-[#f2c46b]'}`} style={{ fontFamily: 'Nunito, Arial, sans-serif' }}>
+          {row.dateLabel}
+        </div>
+        <div className="text-[15px] text-[#c6b699]">
+          {row.weekday}, {row.time}
+        </div>
+      </div>
+      <div className="min-w-44 flex-1">
+        <Link href={localizedPath(lang, row.showSlug)} className="text-xl font-black text-[#fdf1d4] hover:text-[#ffd98a]" style={{ fontFamily: 'Nunito, Arial, sans-serif' }}>
+          {row.showTitle}
+        </Link>
+        <div className="text-[15px] text-[#c6b699]">{parseScheduleLinks(row.details, row.isPast)}</div>
+      </div>
+      <div className="min-w-40 flex-1 text-[16.5px]">{parseScheduleLinks(row.place, row.isPast)}</div>
+      <div className="ms-auto min-w-28 text-end">
+        {row.isPast ? (
+          <span className="text-sm text-[#c6b699]">{copy.passed}</span>
+        ) : row.isClosed ? (
+          <span className="text-sm text-[#c6b699]">{copy.closed}</span>
+        ) : row.ticketMode === 'venue' && row.ticketUrl ? (
+          <a
+            href={row.ticketUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex whitespace-nowrap rounded-full bg-[#e8a33d] px-5 py-2.5 text-sm font-black text-[#2f2418] transition hover:bg-[#f6b957]"
+            style={{ fontFamily: 'Nunito, Arial, sans-serif' }}
+          >
+            {copy.tickets}
+          </a>
+        ) : row.ticketMode === 'venue' ? (
+          <span className="text-sm text-[#c6b699]">{copy.unavailable}</span>
+        ) : (
+          <Link
+            href={`${localizedPath(lang, row.showSlug)}#schedule`}
+            className="inline-flex whitespace-nowrap rounded-full bg-[#e8a33d] px-5 py-2.5 text-sm font-black text-[#2f2418] transition hover:bg-[#f6b957]"
+            style={{ fontFamily: 'Nunito, Arial, sans-serif' }}
+          >
+            {copy.tickets}
+          </Link>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <main
@@ -231,60 +285,21 @@ export default async function TheatreHome({ lang }: { lang: Lang }) {
       <section id="afisha" className="scroll-mt-64 md:scroll-mt-24 mx-auto max-w-6xl px-5 pb-2 pt-6 md:px-7">
         <SectionTitle>{copy.afishaHeading}</SectionTitle>
         <div className="mt-7 overflow-hidden rounded-[18px] border border-[#f2c46b2e] bg-[#2f2418cc]">
-          {scheduleRows.length > 0 ? (
-            scheduleRows.map((row, index) => (
-              <div
-                key={`${row.showSlug}-${row.id}`}
-                data-performance-id={`${row.showSlug}:${row.id}`}
-                data-performance-date={row.dateIso}
-                data-performance-past={row.isPast}
-                className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-5 md:px-7"
-                style={{ borderBottom: index === scheduleRows.length - 1 ? undefined : '1px solid rgba(242,196,107,.14)' }}
-              >
-                <div className="w-40">
-                  <div className="text-[22px] font-black text-[#f2c46b]" style={{ fontFamily: 'Nunito, Arial, sans-serif' }}>
-                    {row.dateLabel}
-                  </div>
-                  <div className="text-[15px] text-[#c6b699]">
-                    {row.weekday}, {row.time}
-                  </div>
-                </div>
-                <div className="min-w-44 flex-1">
-                  <Link href={localizedPath(lang, row.showSlug)} className="text-xl font-black text-[#fdf1d4] hover:text-[#ffd98a]" style={{ fontFamily: 'Nunito, Arial, sans-serif' }}>
-                    {row.showTitle}
-                  </Link>
-                  <div className="text-[15px] text-[#c6b699]">{parseScheduleLinks(row.details, row.isPast)}</div>
-                </div>
-                <div className="min-w-40 flex-1 text-[16.5px]">{parseScheduleLinks(row.place, row.isPast)}</div>
-                <div className="ms-auto min-w-28 text-end">
-                  {row.isPast ? (
-                    <span className="text-sm text-[#c6b699]">{copy.passed}</span>
-                  ) : row.isClosed ? (
-                    <span className="text-sm text-[#c6b699]">{copy.closed}</span>
-                  ) : row.ticketMode === 'venue' && row.ticketUrl ? (
-                    <a
-                      href={row.ticketUrl}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="inline-flex whitespace-nowrap rounded-full bg-[#e8a33d] px-5 py-2.5 text-sm font-black text-[#2f2418] transition hover:bg-[#f6b957]"
-                      style={{ fontFamily: 'Nunito, Arial, sans-serif' }}
-                    >
-                      {copy.tickets}
-                    </a>
-                  ) : row.ticketMode === 'venue' ? (
-                    <span className="text-sm text-[#c6b699]">{copy.unavailable}</span>
-                  ) : (
-                    <Link
-                      href={`${localizedPath(lang, row.showSlug)}#schedule`}
-                      className="inline-flex whitespace-nowrap rounded-full bg-[#e8a33d] px-5 py-2.5 text-sm font-black text-[#2f2418] transition hover:bg-[#f6b957]"
-                      style={{ fontFamily: 'Nunito, Arial, sans-serif' }}
-                    >
-                      {copy.tickets}
-                    </Link>
-                  )}
-                </div>
-              </div>
-            ))
+          {hasSchedule ? (
+            <>
+              {afisha.upcoming.map(renderRow)}
+              {afisha.past.length > 0 && (
+                <>
+                  <h3
+                    className={`bg-[rgba(0,0,0,.25)] px-5 py-3 text-sm font-bold uppercase tracking-wider text-[#c6b699] md:px-7 ${afisha.upcoming.length > 0 ? 'border-t border-[#f2c46b2e]' : ''}`}
+                    style={{ fontFamily: 'Nunito, Arial, sans-serif' }}
+                  >
+                    {afisha.pastKind === 'season' ? copy.lastSeasonHeading : copy.recentPastHeading}
+                  </h3>
+                  {afisha.past.map(renderRow)}
+                </>
+              )}
+            </>
           ) : (
             <p className="px-5 py-8 text-center text-base text-[#eadfc9] md:px-7">{copy.emptySchedule}</p>
           )}

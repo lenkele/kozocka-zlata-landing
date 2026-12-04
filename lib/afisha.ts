@@ -1,5 +1,18 @@
 type DatedPerformance = { dateIso: string; time: string };
 
+export type AfishaSelection<T> = {
+  upcoming: T[];
+  past: T[];
+  /** 'recent' — past performances within the last RECENT_PAST_DAYS; 'season' — older ones shown only when nothing else exists. */
+  pastKind: 'recent' | 'season';
+};
+
+export const AFISHA_MINIMUM_ROWS = 8;
+export const RECENT_PAST_DAYS = 180;
+export const LAST_SEASON_ROWS = 4;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 function israelDateTime(now: Date): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -16,15 +29,30 @@ function startKey(row: DatedPerformance): string {
   return `${row.dateIso}T${time}`;
 }
 
-export function isPastPerformance(row: DatedPerformance, now = new Date()): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(row.dateIso) && startKey(row) < israelDateTime(now);
+function shiftIsoDate(dateIso: string, days: number): string {
+  const [year, month, day] = dateIso.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-/** All upcoming performances first; fill remaining places with the most recent past performances. */
-export function selectAfishaRows<T extends DatedPerformance>(rows: readonly T[], now = new Date(), minimum = 8): T[] {
+export function isPastPerformance(row: DatedPerformance, now = new Date()): boolean {
+  return ISO_DATE.test(row.dateIso) && startKey(row) < israelDateTime(now);
+}
+
+/**
+ * All upcoming performances; if there are fewer than eight, fill up with past performances
+ * from the last half year. If there is nothing upcoming and nothing recent, show the last
+ * season (a few most recent past performances, however old) so a seasonal show's page is not empty.
+ */
+export function selectAfisha<T extends DatedPerformance>(rows: readonly T[], now = new Date()): AfishaSelection<T> {
   const current = israelDateTime(now);
-  const valid = rows.filter((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.dateIso));
+  const recentFrom = shiftIsoDate(current.slice(0, 10), -RECENT_PAST_DAYS);
+  const valid = rows.filter((row) => ISO_DATE.test(row.dateIso));
   const upcoming = valid.filter((row) => startKey(row) >= current).sort((a, b) => startKey(a).localeCompare(startKey(b)));
   const past = valid.filter((row) => startKey(row) < current).sort((a, b) => startKey(b).localeCompare(startKey(a)));
-  return [...upcoming, ...past.slice(0, Math.max(0, minimum - upcoming.length))];
+  const recent = past.filter((row) => row.dateIso >= recentFrom);
+
+  if (upcoming.length === 0 && recent.length === 0) {
+    return { upcoming, past: past.slice(0, LAST_SEASON_ROWS), pastKind: 'season' };
+  }
+  return { upcoming, past: recent.slice(0, Math.max(0, AFISHA_MINIMUM_ROWS - upcoming.length)), pastKind: 'recent' };
 }

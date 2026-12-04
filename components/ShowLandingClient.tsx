@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import WhatsAppGroupButton from '@/components/WhatsAppGroupButton';
-import { isPastPerformance, selectAfishaRows } from '@/lib/afisha';
+import { isPastPerformance, selectAfisha } from '@/lib/afisha';
 import { getShowLanguages, localizedPath } from '@/lib/i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -92,6 +92,8 @@ type CheckoutLabels = {
   registerSubmittingLabel: string;
   registerEmailFailedLabel: string;
   passedShowLabel: string;
+  recentPastHeading: string;
+  lastSeasonHeading: string;
   closedShowLabel: string;
   soldOutErrorLabel: string;
   qtyExceedsErrorPrefix: string;
@@ -146,6 +148,8 @@ const CHECKOUT_LABELS: Record<Lang, CheckoutLabels> = {
     registerSubmittingLabel: 'Регистрируем...',
     registerEmailFailedLabel: 'Вы зарегистрированы, но письмо с билетом не отправилось. Напишите нам — мы пришлём билет вручную.',
     passedShowLabel: 'Спектакль прошел',
+    recentPastHeading: 'Недавно прошли',
+    lastSeasonHeading: 'Прошлый сезон',
     closedShowLabel: 'Для закрытых показов покупка недоступна',
     soldOutErrorLabel: 'На это событие билеты закончились.',
     qtyExceedsErrorPrefix: 'Можно выбрать максимум',
@@ -191,6 +195,8 @@ const CHECKOUT_LABELS: Record<Lang, CheckoutLabels> = {
     registerSubmittingLabel: 'נרשמים...',
     registerEmailFailedLabel: 'נרשמתם, אבל המייל עם הכרטיס לא נשלח. כתבו לנו ונשלח את הכרטיס ידנית.',
     passedShowLabel: 'המופע כבר התקיים',
+    recentPastHeading: 'הופעות אחרונות שהתקיימו',
+    lastSeasonHeading: 'העונה הקודמת',
     closedShowLabel: 'אין רכישה למופעים סגורים',
     soldOutErrorLabel: 'אין יותר כרטיסים לאירוע הזה.',
     qtyExceedsErrorPrefix: 'ניתן לבחור עד',
@@ -236,6 +242,8 @@ const CHECKOUT_LABELS: Record<Lang, CheckoutLabels> = {
     registerSubmittingLabel: 'Registering...',
     registerEmailFailedLabel: 'You are registered, but the ticket email failed to send. Please contact us and we will send your ticket manually.',
     passedShowLabel: 'Performance ended',
+    recentPastHeading: 'Recently performed',
+    lastSeasonHeading: 'Last season',
     closedShowLabel: 'Ticket purchase is unavailable for closed shows',
     soldOutErrorLabel: 'No tickets left for this event.',
     qtyExceedsErrorPrefix: 'You can select up to',
@@ -410,7 +418,12 @@ export default function ShowLandingClient({
     wazeUrl: null,
   }));
   const displayScheduleBase: ScheduleDisplayEntry[] = scheduleData.length > 0 ? scheduleData : fallbackScheduleData;
-  const displaySchedule: ScheduleDisplayEntry[] = selectAfishaRows(displayScheduleBase);
+  const afisha = selectAfisha(displayScheduleBase);
+  const displaySchedule: ScheduleDisplayEntry[] = [...afisha.upcoming, ...afisha.past];
+  const pastHeading = afisha.pastKind === 'season' ? checkoutT.lastSeasonHeading : checkoutT.recentPastHeading;
+  // Past dates always carry the year, so last winter's "12 December" is never mistaken for this one.
+  const scheduleDateText = (row: ScheduleDisplayEntry) =>
+    isPastPerformance(row) && !/\d{4}/.test(row.date) ? `${row.date} ${row.dateIso.slice(0, 4)}` : row.date;
   const galleryPhotos = show.galleryPhotos.length > 0 ? show.galleryPhotos : show.carouselPhotos;
 
   const scrollToSchedule = () => {
@@ -754,13 +767,16 @@ export default function ShowLandingClient({
               <>
                 {/* Мобильные карточки (< md) */}
                 <div className="md:hidden space-y-3">
-                  {displaySchedule.map((row) => (
+                  {displaySchedule.map((row, index) => (
+                    <React.Fragment key={row.id || `m-${row.date}-${row.time}-${row.place}`}>
+                    {index === afisha.upcoming.length && (
+                      <h3 className={`pt-3 text-xs font-semibold uppercase tracking-wider text-amber-100/60 ${textDirectionClass}`}>{pastHeading}</h3>
+                    )}
                     <div
-                      key={row.id || `m-${row.date}-${row.time}-${row.place}`}
-                      className={`rounded-2xl border border-amber-100/15 ${darkCardBg} p-4 space-y-2 ${textDirectionClass}`}
+                      className={`rounded-2xl border border-amber-100/15 ${darkCardBg} p-4 space-y-2 ${textDirectionClass} ${isPastPerformance(row) ? 'opacity-55' : ''}`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-amber-100">{parseLinksInText(row.date, isPastPerformance(row))}</span>
+                        <span className="text-sm font-medium text-amber-100">{parseLinksInText(scheduleDateText(row), isPastPerformance(row))}</span>
                         <span className="text-sm text-amber-50/90">{parseLinksInText(row.time, isPastPerformance(row))}</span>
                       </div>
                       <p className="text-sm text-amber-50/90">{parseLinksInText(row.place, isPastPerformance(row))}</p>
@@ -811,6 +827,7 @@ export default function ShowLandingClient({
                         )}
                       </div>
                     </div>
+                    </React.Fragment>
                   ))}
                 </div>
                 {/* Десктопная таблица (>= md) */}
@@ -827,9 +844,17 @@ export default function ShowLandingClient({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-amber-100/10 text-amber-50/90">
-                      {displaySchedule.map((row) => (
-                        <tr key={row.id || `${row.date}-${row.time}-${row.place}`}>
-                          <td className={`px-4 py-3 ${scheduleAlignClass}`}>{parseLinksInText(row.date, isPastPerformance(row))}</td>
+                      {displaySchedule.map((row, index) => (
+                        <React.Fragment key={row.id || `${row.date}-${row.time}-${row.place}`}>
+                        {index === afisha.upcoming.length && (
+                          <tr className="bg-[rgba(0,0,0,0.35)]">
+                            <th colSpan={6} scope="rowgroup" className={`px-4 py-2 text-xs font-semibold uppercase tracking-wider text-amber-100/60 ${scheduleAlignClass}`}>
+                              {pastHeading}
+                            </th>
+                          </tr>
+                        )}
+                        <tr className={isPastPerformance(row) ? 'opacity-55' : undefined}>
+                          <td className={`px-4 py-3 ${scheduleAlignClass}`}>{parseLinksInText(scheduleDateText(row), isPastPerformance(row))}</td>
                           <td className={`px-4 py-3 ${scheduleAlignClass}`}>{parseLinksInText(row.time, isPastPerformance(row))}</td>
                           <td className={`px-4 py-3 ${scheduleAlignClass}`}>
                             <div className={`flex flex-col gap-1 ${isRTL ? 'items-end' : 'items-start'}`}>
@@ -891,6 +916,7 @@ export default function ShowLandingClient({
                             )}
                           </td>
                         </tr>
+                        </React.Fragment>
                       ))}
                     </tbody>
                   </table>
